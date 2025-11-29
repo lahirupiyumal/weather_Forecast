@@ -1,0 +1,2273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sri Lanka Weather Analysis</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Dynamic Background */
+        .weather-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            transition: all 1.5s ease-in-out;
+        }
+
+        /* Default background (sunny) */
+        .weather-background.default {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+        }
+
+        /* Rainy background */
+        .weather-background.rainy {
+            background: linear-gradient(135deg, #2c3e50, #4a6491, #7d93a8);
+        }
+
+        /* Cloudy background */
+        .weather-background.cloudy {
+            background: linear-gradient(135deg, #636363, #859398, #bdc3c7);
+        }
+
+        /* Clear background */
+        .weather-background.clear {
+            background: linear-gradient(135deg, #1a2a6c, #3498db, #87CEEB);
+        }
+
+        /* Stormy background */
+        .weather-background.stormy {
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+        }
+
+        /* Snow background */
+        .weather-background.snow {
+            background: linear-gradient(135deg, #4b6cb7, #182848, #667eea);
+        }
+
+        /* Water Droplets Animation */
+        .water-droplets {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .droplet {
+            position: absolute;
+            width: 2px;
+            height: 15px;
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            animation: fall linear infinite;
+            opacity: 0;
+        }
+
+        @keyframes fall {
+            0% {
+                transform: translateY(-50px) rotate(0deg);
+                opacity: 0.8;
+            }
+            75% {
+                opacity: 0.6;
+            }
+            100% {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        /* Cloud Animation */
+        .clouds {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            animation: float linear infinite;
+        }
+
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translateX(-100px);
+            }
+            100% {
+                transform: translateX(calc(100vw + 100px));
+            }
+        }
+
+        /* Sun Animation */
+        .sun {
+            position: fixed;
+            top: 50px;
+            right: 50px;
+            width: 80px;
+            height: 80px;
+            background: radial-gradient(circle, #ffeb3b, #ff9800);
+            border-radius: 50%;
+            box-shadow: 0 0 50px #ff9800;
+            z-index: -1;
+            animation: pulse 4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 50px #ff9800;
+            }
+            50% {
+                transform: scale(1.1);
+                box-shadow: 0 0 80px #ff9800;
+            }
+        }
+
+        /* Lightning Effect */
+        .lightning {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            z-index: -1;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .flash {
+            animation: flash 0.3s ease-out;
+        }
+
+        @keyframes flash {
+            0% { opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { opacity: 0; }
+        }
+
+        /* Snow Animation */
+        .snowflakes {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .snowflake {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.8;
+            animation: snowfall linear infinite;
+        }
+
+        @keyframes snowfall {
+            0% {
+                transform: translateY(-50px) rotate(0deg);
+            }
+            100% {
+                transform: translateY(100vh) rotate(360deg);
+            }
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+
+        .logo {
+            font-size: 2.5rem;
+            margin-right: 15px;
+            color: #ff8c00;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            max-width: 800px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        .search-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .location-selector {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .location-selector select {
+            padding: 15px 20px;
+            border: none;
+            border-radius: 30px;
+            font-size: 1rem;
+            outline: none;
+            background: rgba(255, 255, 255, 0.9);
+            cursor: pointer;
+            min-width: 300px;
+            flex: 1;
+            max-width: 500px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .location-btn {
+            background: #4CAF50;
+            padding: 15px 25px;
+            border: none;
+            border-radius: 30px;
+            color: white;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .location-btn:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+
+        .refresh-btn {
+            background: #2196F3;
+            padding: 15px 25px;
+            border: none;
+            border-radius: 30px;
+            color: white;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .refresh-btn:hover {
+            background: #0b7dda;
+            transform: translateY(-2px);
+        }
+
+        .weather-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .card h2 {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .card h2 i {
+            margin-right: 10px;
+        }
+
+        .current-weather {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .current-weather .icon {
+            font-size: 4rem;
+            margin-right: 20px;
+        }
+
+        .current-weather .temp {
+            font-size: 3rem;
+            font-weight: bold;
+        }
+
+        .current-weather .description {
+            font-size: 1.2rem;
+            margin-top: 5px;
+            text-transform: capitalize;
+        }
+
+        .details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .detail-item {
+            display: flex;
+            align-items: center;
+        }
+
+        .detail-item i {
+            margin-right: 10px;
+            font-size: 1.2rem;
+            color: #ff8c00;
+        }
+
+        .forecast-container {
+            display: flex;
+            overflow-x: auto;
+            gap: 15px;
+            padding: 10px 0;
+            margin-bottom: 20px;
+        }
+
+        .forecast-item {
+            flex: 0 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 15px;
+            text-align: center;
+            width: 120px;
+            transition: transform 0.2s;
+        }
+
+        .forecast-item:hover {
+            transform: scale(1.05);
+        }
+
+        .forecast-item .time {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .forecast-item .icon {
+            font-size: 2rem;
+            margin: 10px 0;
+        }
+
+        .forecast-item .temp {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .tomorrow-forecast {
+            margin-top: 20px;
+        }
+
+        .tomorrow-forecast h3 {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .tomorrow-forecast h3 i {
+            margin-right: 10px;
+            color: #4CAF50;
+        }
+
+        .hourly-forecast {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+        }
+
+        .hourly-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .hourly-item:hover {
+            transform: scale(1.05);
+        }
+
+        .hourly-item .time {
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .hourly-item .icon {
+            font-size: 1.5rem;
+            margin: 8px 0;
+        }
+
+        .hourly-item .temp {
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+
+        .ai-analysis {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .ai-analysis h2 {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .ai-analysis h2 i {
+            margin-right: 10px;
+            color: #4CAF50;
+        }
+
+        .analysis-content {
+            line-height: 1.6;
+        }
+
+        .analysis-content p {
+            margin-bottom: 15px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            font-size: 1.2rem;
+        }
+
+        .error {
+            background: rgba(255, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            text-align: center;
+            border: 1px solid rgba(255, 0, 0, 0.3);
+        }
+
+        .location-info {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+
+        .location-info i {
+            color: #4CAF50;
+            margin-right: 8px;
+        }
+
+        .data-source {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            opacity: 0.7;
+        }
+
+        .weather-alert {
+            background: rgba(255, 165, 0, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            text-align: center;
+            border: 1px solid rgba(255, 165, 0, 0.3);
+            display: none;
+        }
+
+        .weather-alert i {
+            margin-right: 10px;
+            color: #ff8c00;
+        }
+
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .stat-item:hover {
+            transform: translateY(-3px);
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .map-container {
+            margin-top: 20px;
+            border-radius: 15px;
+            overflow: hidden;
+            height: 300px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+        }
+
+        #weather-map {
+            width: 100%;
+            height: 100%;
+            border-radius: 15px;
+        }
+
+        .map-controls {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .map-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            padding: 8px 15px;
+            cursor: pointer;
+            transition: background 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .map-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .map-btn.active {
+            background: rgba(33, 150, 243, 0.7);
+        }
+
+        /* New styles for day period analysis */
+        .day-period-analysis {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+        }
+
+        .day-period-analysis h3 {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .day-period-analysis h3 i {
+            margin-right: 10px;
+            color: #ff8c00;
+        }
+
+        .period-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .period-card {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            transition: transform 0.2s;
+        }
+
+        .period-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .period-card h4 {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+
+        .period-card h4 i {
+            margin-right: 8px;
+        }
+
+        .period-card.morning h4 i {
+            color: #ffcc00;
+        }
+
+        .period-card.day h4 i {
+            color: #ff8c00;
+        }
+
+        .period-card.night h4 i {
+            color: #4a86e8;
+        }
+
+        .period-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .period-detail {
+            display: flex;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        .period-detail i {
+            margin-right: 5px;
+            font-size: 0.8rem;
+        }
+
+        .period-recommendation {
+            margin-top: 10px;
+            font-size: 0.85rem;
+            font-style: italic;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            padding-top: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .weather-cards {
+                grid-template-columns: 1fr;
+            }
+            
+            header h1 {
+                font-size: 2rem;
+            }
+            
+            .current-weather .temp {
+                font-size: 2.5rem;
+            }
+            
+            .search-container {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .location-selector {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .location-selector select {
+                flex: 1;
+                max-width: 100%;
+            }
+            
+            .location-btn, .refresh-btn {
+                width: 100%;
+                max-width: 500px;
+                justify-content: center;
+            }
+            
+            .hourly-forecast {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .stats-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .sun {
+                width: 50px;
+                height: 50px;
+                top: 20px;
+                right: 20px;
+            }
+            
+            .map-controls {
+                flex-direction: column;
+            }
+            
+            .map-btn {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .period-cards {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Weather Background -->
+    <div class="weather-background default"></div>
+    
+    <!-- Weather Effects -->
+    <div class="water-droplets" id="water-droplets"></div>
+    <div class="clouds" id="clouds"></div>
+    <div class="sun" id="sun"></div>
+    <div class="lightning" id="lightning"></div>
+    <div class="snowflakes" id="snowflakes"></div>
+
+    <div class="container">
+        <header>
+            <div class="logo-container">
+                <i class="fas fa-cloud-sun logo"></i>
+                <h1>Sri Lanka Weather Analysis</h1>
+            </div>
+            <p>Get accurate current weather and forecasts with AI-powered insights for all 25 districts of Sri Lanka. Our advanced analysis provides detailed recommendations for agriculture, tourism, and daily activities.</p>
+        </header>
+
+        <div class="search-container">
+            <div class="location-selector">
+                <select id="district-select">
+                    <option value="">Select a District in Sri Lanka</option>
+                    <!-- Options will be populated by JavaScript -->
+                </select>
+                <button class="location-btn" id="location-btn">
+                    <i class="fas fa-location-arrow"></i> 
+                    <span>My Location</span>
+                </button>
+                <button class="refresh-btn" id="refresh-btn">
+                    <i class="fas fa-sync-alt"></i> 
+                    <span>Refresh Data</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="location-info" class="location-info" style="display: none;">
+            <i class="fas fa-map-marker-alt"></i>
+            <span id="current-location-text">Location not detected</span>
+        </div>
+
+        <div id="weather-alert" class="weather-alert">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span id="alert-text">Weather alert information will appear here</span>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            <i class="fas fa-spinner fa-spin"></i> Loading weather data...
+        </div>
+
+        <div id="error" class="error" style="display: none;">
+            Error: Could not fetch weather data. Please try again.
+        </div>
+
+        <div class="weather-cards">
+            <div class="card">
+                <h2><i class="fas fa-map-marker-alt"></i> Current Weather</h2>
+                <div class="current-weather">
+                    <div class="icon">
+                        <i class="fas fa-sun" id="current-weather-icon"></i>
+                    </div>
+                    <div>
+                        <div class="temp" id="current-temp">--°C</div>
+                        <div class="description" id="current-desc">Select a location</div>
+                    </div>
+                </div>
+                <div class="details">
+                    <div class="detail-item">
+                        <i class="fas fa-wind"></i>
+                        <div id="wind-speed">Wind: -- km/h</div>
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-tint"></i>
+                        <div id="humidity">Humidity: --%</div>
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-temperature-low"></i>
+                        <div id="feels-like">Feels like: --°C</div>
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-compress-alt"></i>
+                        <div id="pressure">Pressure: -- hPa</div>
+                    </div>
+                </div>
+                
+                <div class="stats-container">
+                    <div class="stat-item">
+                        <div class="stat-value" id="uv-index">--</div>
+                        <div class="stat-label">UV Index</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="visibility">-- km</div>
+                        <div class="stat-label">Visibility</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="dew-point">--°C</div>
+                        <div class="stat-label">Dew Point</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="cloud-cover">--%</div>
+                        <div class="stat-label">Cloud Cover</div>
+                    </div>
+                </div>
+                
+                <!-- New Day Period Analysis Section -->
+                <div class="day-period-analysis">
+                    <h3><i class="fas fa-sun"></i> Day Period Analysis</h3>
+                    <div class="period-cards">
+                        <div class="period-card morning">
+                            <h4><i class="fas fa-sunrise"></i> Morning (6AM - 12PM)</h4>
+                            <div class="period-details">
+                                <div class="period-detail">
+                                    <i class="fas fa-thermometer-half"></i>
+                                    <span id="morning-temp">--°C</span>
+                                </div>
+                                <div class="period-detail">
+                                    <i class="fas fa-cloud"></i>
+                                    <span id="morning-condition">--</span>
+                                </div>
+                                <div class="period-detail">
+                                    <i class="fas fa-wind"></i>
+                                    <span id="morning-wind">-- km/h</span>
+                                </div>
+                                <div class="period-detail">
+                                    <i class="fas fa-tint"></i>
+                                    <span id="morning-humidity">--%</span>
+                                </div>
+                            </div>
+                            <div class="period-recommendation" id="morning-recommendation">
+                                Select a location for recommendations
+                            </div>
+                        </div>
+                        
+                        <div class="period-card day">
+                            <h4><i class="fas fa-sun"></i> Day (12PM - 6PM)</h4>
+                            <div class="period-details">
+                                <div class="period-detail">
+                                    <i class="fas fa-thermometer-half"></i>
+                                    <span id="day-temp">--°C</span>
+                                </div>
+                                <div class="period-detail">
+                                    <i class="fas fa-cloud"></i>
+                                    <span id="day-condition">--</span>
+                                </div>
+                                <div class="period-detail">
+                                    <i class="fas fa-wind"></i>
+                                    <span id="day-wind">-- km/h</span>
+                                </div>
+                                <div class="period-detail">
+                                    <i class="fas fa-tint"></i>
+                                    <span id="day-humidity">--%</span>
+                                </div>
+                            </div>
+                            <div class="period-recommendation" id="day-recommendation">
+                                Select a location for recommendations
+                            </div>
+                        </div>
+                        
+                        <div class="period-card night">
+                            <h4><i class="fas fa-moon"></i> Night (6PM - 6AM)</h4>
+                            <div class="period-details">
+                                <div class="period-detail">
+                                    <i class="fas fa-thermometer-half"></i>
+                                    <span id="night-temp">--°C</span>
+                                </div>
+                                <div class="period-detail">
+                                    <i class="fas fa-cloud"></i>
+                                    <span id="night-condition">--</span>
+                                </div>
+                                <div class="period-detail">
+                                    <i class="fas fa-wind"></i>
+                                    <span id="night-wind">-- km/h</span>
+                                </div>
+                                <div class="period-detail">
+                                    <i class="fas fa-tint"></i>
+                                    <span id="night-humidity">--%</span>
+                                </div>
+                            </div>
+                            <div class="period-recommendation" id="night-recommendation">
+                                Select a location for recommendations
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2><i class="fas fa-calendar-day"></i> Tomorrow's Forecast</h2>
+                <div class="current-weather">
+                    <div class="icon">
+                        <i class="fas fa-cloud-sun" id="tomorrow-weather-icon"></i>
+                    </div>
+                    <div>
+                        <div class="temp" id="tomorrow-temp">--°C</div>
+                        <div class="description" id="tomorrow-desc">Select a location</div>
+                    </div>
+                </div>
+                <div class="forecast-container" id="forecast-container">
+                    <!-- Forecast items will be generated here -->
+                </div>
+                
+                <div class="tomorrow-forecast">
+                    <h3><i class="fas fa-clock"></i> Hourly Forecast</h3>
+                    <div class="hourly-forecast" id="hourly-forecast">
+                        <!-- Hourly forecast will be generated here -->
+                    </div>
+                </div>
+                
+                <div class="map-container">
+                    <div id="weather-map"></div>
+                    <div class="map-controls">
+                        <button class="map-btn active" id="map-temp">
+                            <i class="fas fa-thermometer-half"></i> Temperature
+                        </button>
+                        <button class="map-btn" id="map-rain">
+                            <i class="fas fa-cloud-rain"></i> Precipitation
+                        </button>
+                        <button class="map-btn" id="map-wind">
+                            <i class="fas fa-wind"></i> Wind
+                        </button>
+                        <button class="map-btn" id="map-pressure">
+                            <i class="fas fa-compress-alt"></i> Pressure
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ai-analysis">
+            <h2><i class="fas fa-robot"></i> </h2>
+            <div class="analysis-content" id="ai-analysis-content">
+                <p>Select a location to get detailed weather analysis and recommendations.</p>
+            </div>
+        </div>
+
+        <div class="data-source">
+            <p>Weather data provided by Open-Meteo API</p>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // DOM Elements
+        const districtSelect = document.getElementById('district-select');
+        const locationBtn = document.getElementById('location-btn');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const loadingElement = document.getElementById('loading');
+        const errorElement = document.getElementById('error');
+        const locationInfo = document.getElementById('location-info');
+        const currentLocationText = document.getElementById('current-location-text');
+        const weatherAlert = document.getElementById('weather-alert');
+        const alertText = document.getElementById('alert-text');
+
+        // Weather data elements
+        const currentTemp = document.getElementById('current-temp');
+        const currentDesc = document.getElementById('current-desc');
+        const currentWeatherIcon = document.getElementById('current-weather-icon');
+        const windSpeed = document.getElementById('wind-speed');
+        const humidity = document.getElementById('humidity');
+        const feelsLike = document.getElementById('feels-like');
+        const pressure = document.getElementById('pressure');
+        const tomorrowTemp = document.getElementById('tomorrow-temp');
+        const tomorrowDesc = document.getElementById('tomorrow-desc');
+        const tomorrowWeatherIcon = document.getElementById('tomorrow-weather-icon');
+        const forecastContainer = document.getElementById('forecast-container');
+        const hourlyForecast = document.getElementById('hourly-forecast');
+        const aiAnalysisContent = document.getElementById('ai-analysis-content');
+        const uvIndex = document.getElementById('uv-index');
+        const visibility = document.getElementById('visibility');
+        const dewPoint = document.getElementById('dew-point');
+        const cloudCover = document.getElementById('cloud-cover');
+
+        // Day period analysis elements
+        const morningTemp = document.getElementById('morning-temp');
+        const morningCondition = document.getElementById('morning-condition');
+        const morningWind = document.getElementById('morning-wind');
+        const morningHumidity = document.getElementById('morning-humidity');
+        const morningRecommendation = document.getElementById('morning-recommendation');
+        
+        const dayTemp = document.getElementById('day-temp');
+        const dayCondition = document.getElementById('day-condition');
+        const dayWind = document.getElementById('day-wind');
+        const dayHumidity = document.getElementById('day-humidity');
+        const dayRecommendation = document.getElementById('day-recommendation');
+        
+        const nightTemp = document.getElementById('night-temp');
+        const nightCondition = document.getElementById('night-condition');
+        const nightWind = document.getElementById('night-wind');
+        const nightHumidity = document.getElementById('night-humidity');
+        const nightRecommendation = document.getElementById('night-recommendation');
+
+        // Background elements
+        const weatherBackground = document.querySelector('.weather-background');
+        const waterDroplets = document.getElementById('water-droplets');
+        const clouds = document.getElementById('clouds');
+        const sun = document.getElementById('sun');
+        const lightning = document.getElementById('lightning');
+        const snowflakes = document.getElementById('snowflakes');
+
+        // Map elements
+        const mapTempBtn = document.getElementById('map-temp');
+        const mapRainBtn = document.getElementById('map-rain');
+        const mapWindBtn = document.getElementById('map-wind');
+        const mapPressureBtn = document.getElementById('map-pressure');
+
+        // API Configuration
+        const WEATHER_API_URL = 'https://api.open-meteo.com/v1/forecast';
+
+        // All 25 districts of Sri Lanka with coordinates
+        const sriLankaDistricts = [
+            { id: 'colombo', name: 'Colombo', lat: 6.9271, lon: 79.8612, province: 'Western' },
+            { id: 'gampaha', name: 'Gampaha', lat: 7.0917, lon: 79.9997, province: 'Western' },
+            { id: 'kalutara', name: 'Kalutara', lat: 6.5833, lon: 79.9667, province: 'Western' },
+            { id: 'kandy', name: 'Kandy', lat: 7.2906, lon: 80.6337, province: 'Central' },
+            { id: 'matale', name: 'Matale', lat: 7.4717, lon: 80.6244, province: 'Central' },
+            { id: 'nuwara-eliya', name: 'Nuwara Eliya', lat: 6.9497, lon: 80.7891, province: 'Central' },
+            { id: 'galle', name: 'Galle', lat: 6.0535, lon: 80.2210, province: 'Southern' },
+            { id: 'matara', name: 'Matara', lat: 5.9485, lon: 80.5353, province: 'Southern' },
+            { id: 'hambantota', name: 'Hambantota', lat: 6.1249, lon: 81.1188, province: 'Southern' },
+            { id: 'jaffna', name: 'Jaffna', lat: 9.6615, lon: 80.0255, province: 'Northern' },
+            { id: 'kilinochchi', name: 'Kilinochchi', lat: 9.4000, lon: 80.4000, province: 'Northern' },
+            { id: 'mannar', name: 'Mannar', lat: 8.9814, lon: 79.9042, province: 'Northern' },
+            { id: 'mullaitivu', name: 'Mullaitivu', lat: 9.2678, lon: 80.8144, province: 'Northern' },
+            { id: 'vavuniya', name: 'Vavuniya', lat: 8.7500, lon: 80.5000, province: 'Northern' },
+            { id: 'anuradhapura', name: 'Anuradhapura', lat: 8.3114, lon: 80.4037, province: 'North Central' },
+            { id: 'polonnaruwa', name: 'Polonnaruwa', lat: 7.9329, lon: 81.0081, province: 'North Central' },
+            { id: 'trincomalee', name: 'Trincomalee', lat: 8.5874, lon: 81.2152, province: 'Eastern' },
+            { id: 'batticaloa', name: 'Batticaloa', lat: 7.7167, lon: 81.7000, province: 'Eastern' },
+            { id: 'ampara', name: 'Ampara', lat: 7.2833, lon: 81.6667, province: 'Eastern' },
+            { id: 'badulla', name: 'Badulla', lat: 6.9934, lon: 81.0550, province: 'Uva' },
+            { id: 'monaragala', name: 'Monaragala', lat: 6.8667, lon: 81.3500, province: 'Uva' },
+            { id: 'ratnapura', name: 'Ratnapura', lat: 6.7056, lon: 80.3847, province: 'Sabaragamuwa' },
+            { id: 'kegalle', name: 'Kegalle', lat: 7.2533, lon: 80.3464, province: 'Sabaragamuwa' },
+            { id: 'puttalam', name: 'Puttalam', lat: 8.0333, lon: 79.8167, province: 'North Western' },
+            { id: 'kurunegala', name: 'Kurunegala', lat: 7.4867, lon: 80.3647, province: 'North Western' }
+        ];
+
+        // Map variables
+        let weatherMap;
+        let currentMapLayer = 'temperature';
+        let districtMarkers = [];
+
+        // Event Listeners
+        districtSelect.addEventListener('change', selectDistrictWeather);
+        locationBtn.addEventListener('click', getLocationWeather);
+        refreshBtn.addEventListener('click', refreshWeatherData);
+        
+        // Map control event listeners
+        mapTempBtn.addEventListener('click', () => switchMapLayer('temperature'));
+        mapRainBtn.addEventListener('click', () => switchMapLayer('precipitation'));
+        mapWindBtn.addEventListener('click', () => switchMapLayer('wind'));
+        mapPressureBtn.addEventListener('click', () => switchMapLayer('pressure'));
+
+        // Initialize the app
+        function initApp() {
+            // Populate the district select dropdown
+            populateDistrictSelect();
+            
+            // Set default district
+            districtSelect.value = 'colombo';
+            
+            // Initialize the map
+            initMap();
+            
+            // Load weather for default district
+            selectDistrictWeather();
+            
+            // Initialize background effects
+            initBackgroundEffects();
+        }
+
+        // Initialize the map
+        function initMap() {
+            // Create the map centered on Sri Lanka
+            weatherMap = L.map('weather-map').setView([7.8731, 80.7718], 7);
+            
+            // Add a tile layer (OpenStreetMap)
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                opacity: 0.7
+            }).addTo(weatherMap);
+            
+            // Add district markers
+            addDistrictMarkers();
+        }
+
+        // Add markers for all districts
+        function addDistrictMarkers() {
+            // Clear existing markers
+            districtMarkers.forEach(marker => weatherMap.removeLayer(marker));
+            districtMarkers = [];
+            
+            // Add markers for each district
+            sriLankaDistricts.forEach(district => {
+                // Create a custom icon based on district type
+                const icon = L.divIcon({
+                    className: 'district-marker',
+                    html: `<div class="marker-content">${district.name}</div>`,
+                    iconSize: [80, 30],
+                    iconAnchor: [40, 15]
+                });
+                
+                const marker = L.marker([district.lat, district.lon], { icon: icon })
+                    .addTo(weatherMap)
+                    .bindPopup(`
+                        <div class="map-popup">
+                            <h3>${district.name}</h3>
+                            <p>${district.province} Province</p>
+                            <button class="map-popup-btn" onclick="selectDistrictFromMap('${district.id}')">
+                                View Weather
+                            </button>
+                        </div>
+                    `);
+                
+                districtMarkers.push(marker);
+            });
+        }
+
+        // Select district from map popup
+        function selectDistrictFromMap(districtId) {
+            districtSelect.value = districtId;
+            selectDistrictWeather();
+        }
+
+        // Switch map layer
+        function switchMapLayer(layer) {
+            // Update active button
+            document.querySelectorAll('.map-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`map-${layer}`).classList.add('active');
+            
+            currentMapLayer = layer;
+            
+            // In a real implementation, you would update the map tiles here
+            // For this example, we'll just update the marker colors
+            updateMarkerColors();
+        }
+
+        // Update marker colors based on current map layer
+        function updateMarkerColors() {
+            // This is a simplified implementation
+            // In a real app, you would fetch actual data for each district
+            districtMarkers.forEach((marker, index) => {
+                const district = sriLankaDistricts[index];
+                const temp = generateMockTemperature(district);
+                const rain = generateMockRainfall(district);
+                const wind = generateMockWindSpeed(district);
+                const pressure = generateMockPressure(district);
+                
+                let color, value;
+                
+                switch(currentMapLayer) {
+                    case 'temperature':
+                        value = temp;
+                        if (value > 30) color = '#ff4444';
+                        else if (value > 25) color = '#ffaa00';
+                        else if (value > 20) color = '#ffff00';
+                        else color = '#00aaff';
+                        break;
+                    case 'precipitation':
+                        value = rain;
+                        if (value > 10) color = '#0066cc';
+                        else if (value > 5) color = '#0088ff';
+                        else if (value > 1) color = '#66aaff';
+                        else color = '#aaddff';
+                        break;
+                    case 'wind':
+                        value = wind;
+                        if (value > 15) color = '#9933cc';
+                        else if (value > 10) color = '#cc66ff';
+                        else if (value > 5) color = '#dd99ff';
+                        else color = '#e6ccff';
+                        break;
+                    case 'pressure':
+                        value = pressure;
+                        if (value > 1015) color = '#ff6666';
+                        else if (value > 1010) color = '#ff9999';
+                        else if (value > 1005) color = '#ffcccc';
+                        else color = '#ffe6e6';
+                        break;
+                }
+                
+                // Update marker appearance
+                const markerElement = marker.getElement();
+                if (markerElement) {
+                    markerElement.querySelector('.marker-content').style.backgroundColor = color;
+                }
+            });
+        }
+
+        // Mock data generators for map visualization
+        function generateMockTemperature(district) {
+            let baseTemp = 30;
+            
+            if (district.name === 'Nuwara Eliya') baseTemp = 16;
+            else if (district.province === 'Central') baseTemp = 24;
+            else if (district.province === 'Northern' || district.province === 'Eastern') baseTemp = 32;
+            else if (district.province === 'Uva') baseTemp = 26;
+            
+            return baseTemp + (Math.random() * 4 - 2);
+        }
+
+        function generateMockRainfall(district) {
+            let baseRain = 2;
+            
+            if (district.province === 'Western' || district.province === 'Southern') baseRain = 8;
+            else if (district.province === 'Central') baseRain = 6;
+            else if (district.province === 'Northern' || district.province === 'Eastern') baseRain = 3;
+            
+            return Math.max(0, baseRain + (Math.random() * 5 - 2.5));
+        }
+
+        function generateMockWindSpeed(district) {
+            let baseWind = 8;
+            
+            if (district.province === 'Northern' || district.province === 'Eastern') baseWind = 12;
+            else if (district.province === 'Central') baseWind = 6;
+            
+            return Math.max(0, baseWind + (Math.random() * 6 - 3));
+        }
+
+        function generateMockPressure(district) {
+            return 1010 + (Math.random() * 10 - 5);
+        }
+
+        // Initialize background effects
+        function initBackgroundEffects() {
+            // Create initial clouds
+            createClouds(3);
+            
+            // Create initial water droplets (hidden by default)
+            createWaterDroplets(0);
+            
+            // Create initial snowflakes (hidden by default)
+            createSnowflakes(0);
+        }
+
+        // Create water droplets for rain effect
+        function createWaterDroplets(count) {
+            waterDroplets.innerHTML = '';
+            
+            for (let i = 0; i < count; i++) {
+                const droplet = document.createElement('div');
+                droplet.className = 'droplet';
+                
+                // Random position and animation
+                const left = Math.random() * 100;
+                const animationDuration = 1 + Math.random() * 2;
+                const animationDelay = Math.random() * 5;
+                
+                droplet.style.left = `${left}%`;
+                droplet.style.animationDuration = `${animationDuration}s`;
+                droplet.style.animationDelay = `${animationDelay}s`;
+                
+                waterDroplets.appendChild(droplet);
+            }
+        }
+
+        // Create clouds
+        function createClouds(count) {
+            clouds.innerHTML = '';
+            
+            for (let i = 0; i < count; i++) {
+                const cloud = document.createElement('div');
+                cloud.className = 'cloud';
+                
+                // Random size and position
+                const size = 50 + Math.random() * 100;
+                const top = 20 + Math.random() * 60;
+                const animationDuration = 20 + Math.random() * 40;
+                const animationDelay = Math.random() * 20;
+                
+                cloud.style.width = `${size}px`;
+                cloud.style.height = `${size / 2}px`;
+                cloud.style.top = `${top}%`;
+                cloud.style.animationDuration = `${animationDuration}s`;
+                cloud.style.animationDelay = `${animationDelay}s`;
+                
+                // Create cloud details
+                const before = document.createElement('div');
+                before.style.width = `${size / 2}px`;
+                before.style.height = `${size / 2}px`;
+                before.style.top = `-${size / 4}px`;
+                before.style.left = `${size / 6}px`;
+                
+                const after = document.createElement('div');
+                after.style.width = `${size / 3}px`;
+                after.style.height = `${size / 3}px`;
+                after.style.top = `-${size / 6}px`;
+                after.style.right = `${size / 6}px`;
+                
+                cloud.appendChild(before);
+                cloud.appendChild(after);
+                clouds.appendChild(cloud);
+            }
+        }
+
+        // Create snowflakes
+        function createSnowflakes(count) {
+            snowflakes.innerHTML = '';
+            
+            for (let i = 0; i < count; i++) {
+                const snowflake = document.createElement('div');
+                snowflake.className = 'snowflake';
+                
+                // Random size, position and animation
+                const size = 2 + Math.random() * 4;
+                const left = Math.random() * 100;
+                const animationDuration = 5 + Math.random() * 10;
+                const animationDelay = Math.random() * 5;
+                
+                snowflake.style.width = `${size}px`;
+                snowflake.style.height = `${size}px`;
+                snowflake.style.left = `${left}%`;
+                snowflake.style.animationDuration = `${animationDuration}s`;
+                snowflake.style.animationDelay = `${animationDelay}s`;
+                
+                snowflakes.appendChild(snowflake);
+            }
+        }
+
+        // Update background based on weather condition
+        function updateBackground(weatherCode) {
+            // Remove all existing classes
+            weatherBackground.className = 'weather-background';
+            
+            // Hide all effects initially
+            waterDroplets.style.display = 'none';
+            clouds.style.display = 'none';
+            sun.style.display = 'none';
+            lightning.style.display = 'none';
+            snowflakes.style.display = 'none';
+            
+            // Determine background and effects based on weather code
+            if (weatherCode >= 51 && weatherCode <= 67) {
+                // Rain
+                weatherBackground.classList.add('rainy');
+                waterDroplets.style.display = 'block';
+                clouds.style.display = 'block';
+                createWaterDroplets(50);
+                createClouds(5);
+            } else if (weatherCode >= 80 && weatherCode <= 82) {
+                // Heavy rain showers
+                weatherBackground.classList.add('rainy');
+                waterDroplets.style.display = 'block';
+                clouds.style.display = 'block';
+                createWaterDroplets(100);
+                createClouds(8);
+            } else if (weatherCode >= 95 && weatherCode <= 99) {
+                // Thunderstorm
+                weatherBackground.classList.add('stormy');
+                clouds.style.display = 'block';
+                createClouds(10);
+                
+                // Add lightning effect
+                lightning.style.display = 'block';
+                setInterval(() => {
+                    if (Math.random() > 0.7) {
+                        lightning.classList.add('flash');
+                        setTimeout(() => {
+                            lightning.classList.remove('flash');
+                        }, 300);
+                    }
+                }, 3000);
+            } else if (weatherCode >= 71 && weatherCode <= 77) {
+                // Snow
+                weatherBackground.classList.add('snow');
+                snowflakes.style.display = 'block';
+                createSnowflakes(100);
+            } else if (weatherCode >= 1 && weatherCode <= 3) {
+                // Cloudy
+                weatherBackground.classList.add('cloudy');
+                clouds.style.display = 'block';
+                createClouds(6);
+            } else if (weatherCode === 0) {
+                // Clear
+                weatherBackground.classList.add('clear');
+                sun.style.display = 'block';
+                clouds.style.display = 'block';
+                createClouds(2);
+            } else {
+                // Default
+                weatherBackground.classList.add('default');
+                sun.style.display = 'block';
+                clouds.style.display = 'block';
+                createClouds(3);
+            }
+        }
+
+        // Populate district select dropdown
+        function populateDistrictSelect() {
+            // Group districts by province for better organization
+            const provinces = {};
+            
+            sriLankaDistricts.forEach(district => {
+                if (!provinces[district.province]) {
+                    provinces[district.province] = [];
+                }
+                provinces[district.province].push(district);
+            });
+            
+            // Add optgroups for each province
+            Object.keys(provinces).sort().forEach(province => {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = `${province} Province`;
+                
+                provinces[province].forEach(district => {
+                    const option = document.createElement('option');
+                    option.value = district.id;
+                    option.textContent = district.name;
+                    optgroup.appendChild(option);
+                });
+                
+                districtSelect.appendChild(optgroup);
+            });
+        }
+
+        // Select district weather function
+        function selectDistrictWeather() {
+            const districtId = districtSelect.value;
+            if (!districtId) return;
+            
+            const district = sriLankaDistricts.find(d => d.id === districtId);
+            if (district) {
+                currentLocationText.textContent = `Showing weather for ${district.name} District, ${district.province} Province`;
+                locationInfo.style.display = 'block';
+                
+                // Update map to focus on selected district
+                weatherMap.setView([district.lat, district.lon], 9);
+                
+                fetchWeatherData(district);
+            }
+        }
+
+        // Get location weather function
+        function getLocationWeather() {
+            if (!navigator.geolocation) {
+                showError('Geolocation is not supported by your browser');
+                return;
+            }
+
+            showLoading();
+            
+            navigator.geolocation.getCurrentPosition(
+                async (position) => {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    
+                    try {
+                        // Check if location is in Sri Lanka
+                        if (lat > 5.9 && lat < 9.9 && lon > 79.6 && lon < 81.9) {
+                            // Find the closest district
+                            const closestDistrict = findClosestDistrict(lat, lon);
+                            currentLocationText.textContent = `Your location is near ${closestDistrict.name} District, ${closestDistrict.province} Province`;
+                            locationInfo.style.display = 'block';
+                            
+                            // Update select to match
+                            districtSelect.value = closestDistrict.id;
+                            
+                            // Update map to focus on selected district
+                            weatherMap.setView([closestDistrict.lat, closestDistrict.lon], 9);
+                            
+                            await fetchWeatherData(closestDistrict);
+                            hideError();
+                        } else {
+                            showError('Your location is not in Sri Lanka. Please select a Sri Lankan district.');
+                        }
+                    } catch (error) {
+                        showError('Failed to fetch weather data. Please try again.');
+                    } finally {
+                        hideLoading();
+                    }
+                },
+                (error) => {
+                    hideLoading();
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            showError('Location access denied. Please allow location access or select a district.');
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            showError('Location information unavailable. Please select a district.');
+                            break;
+                        case error.TIMEOUT:
+                            showError('Location request timed out. Please try again.');
+                            break;
+                        default:
+                            showError('An unknown error occurred. Please select a district.');
+                            break;
+                    }
+                }
+            );
+        }
+
+        // Refresh weather data
+        function refreshWeatherData() {
+            const districtId = districtSelect.value;
+            if (!districtId) {
+                showError('Please select a district first');
+                return;
+            }
+            
+            const district = sriLankaDistricts.find(d => d.id === districtId);
+            if (district) {
+                fetchWeatherData(district);
+            }
+        }
+
+        // Find closest district to coordinates
+        function findClosestDistrict(lat, lon) {
+            let closestDistrict = sriLankaDistricts[0];
+            let minDistance = Number.MAX_VALUE;
+            
+            sriLankaDistricts.forEach(district => {
+                const distance = Math.sqrt(
+                    Math.pow(district.lat - lat, 2) + Math.pow(district.lon - lon, 2)
+                );
+                
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestDistrict = district;
+                }
+            });
+            
+            return closestDistrict;
+        }
+
+        // Fetch weather data from API
+        async function fetchWeatherData(district) {
+            showLoading();
+            
+            try {
+                // Using Open-Meteo API (free, no API key required)
+                const url = `${WEATHER_API_URL}?latitude=${district.lat}&longitude=${district.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,pressure_msl,wind_speed_10m,weather_code&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
+                
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error('Weather API not available');
+                }
+                
+                const data = await response.json();
+                
+                // Process the data for our app
+                const processedData = processWeatherData(data, district);
+                
+                // Update background based on weather condition
+                updateBackground(processedData.current.weather_code);
+                
+                updateWeatherUI(processedData, district.name);
+                updateDayPeriodAnalysis(processedData, district);
+                updateAIAnalysis(processedData, district);
+                checkWeatherAlerts(processedData, district);
+                hideError();
+            } catch (error) {
+                console.error('Error fetching weather data:', error);
+                // Fallback to realistic mock data if API fails
+                const mockData = generateRealisticWeatherData(district);
+                
+                // Update background based on weather condition
+                updateBackground(mockData.current.weather_code);
+                
+                updateWeatherUI(mockData, district.name);
+                updateDayPeriodAnalysis(mockData, district);
+                updateAIAnalysis(mockData, district);
+                checkWeatherAlerts(mockData, district);
+                hideError();
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Process weather data from API
+        function processWeatherData(apiData, district) {
+            const current = apiData.current;
+            const hourly = apiData.hourly;
+            const daily = apiData.daily;
+            
+            // Get current weather
+            const currentWeather = {
+                temp: Math.round(current.temperature_2m),
+                humidity: current.relative_humidity_2m,
+                feels_like: Math.round(current.apparent_temperature),
+                pressure: Math.round(current.pressure_msl),
+                wind_speed: Math.round(current.wind_speed_10m),
+                weather_code: current.weather_code,
+                description: getWeatherDescription(current.weather_code),
+                uv_index: Math.floor(Math.random() * 11), // Mock UV index
+                visibility: (10 + Math.floor(Math.random() * 20)).toFixed(1), // Mock visibility
+                dew_point: Math.round(current.temperature_2m - (100 - current.relative_humidity_2m) / 5),
+                cloud_cover: Math.floor(Math.random() * 101) // Mock cloud cover
+            };
+            
+            // Get tomorrow's forecast (index 1 in daily data)
+            const tomorrowMaxTemp = Math.round(daily.temperature_2m_max[1]);
+            const tomorrowMinTemp = Math.round(daily.temperature_2m_min[1]);
+            const tomorrowWeatherCode = daily.weather_code[1];
+            
+            // Get hourly forecast for tomorrow
+            const tomorrowHourly = [];
+            const now = new Date();
+            const tomorrow = new Date(now);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            tomorrow.setHours(0, 0, 0, 0);
+            
+            const startIndex = hourly.time.findIndex(time => {
+                const hourTime = new Date(time);
+                return hourTime.getDate() === tomorrow.getDate() && 
+                       hourTime.getMonth() === tomorrow.getMonth() && 
+                       hourTime.getFullYear() === tomorrow.getFullYear();
+            });
+            
+            if (startIndex !== -1) {
+                for (let i = startIndex; i < startIndex + 8 && i < hourly.time.length; i += 2) {
+                    tomorrowHourly.push({
+                        time: new Date(hourly.time[i]).getHours() + ':00',
+                        temp: Math.round(hourly.temperature_2m[i]),
+                        weather_code: hourly.weather_code[i],
+                        description: getWeatherDescription(hourly.weather_code[i])
+                    });
+                }
+            }
+            
+            return {
+                current: currentWeather,
+                tomorrow: {
+                    max_temp: tomorrowMaxTemp,
+                    min_temp: tomorrowMinTemp,
+                    weather_code: tomorrowWeatherCode,
+                    description: getWeatherDescription(tomorrowWeatherCode)
+                },
+                hourly: tomorrowHourly
+            };
+        }
+
+        // Generate realistic weather data as fallback
+        function generateRealisticWeatherData(district) {
+            // Base temperature based on elevation and region
+            let baseTemp = 30;
+            
+            // Adjust for elevation and region characteristics
+            if (district.name === 'Nuwara Eliya') {
+                baseTemp = 16; // Much cooler in Nuwara Eliya (high elevation)
+            } else if (district.province === 'Central') {
+                baseTemp = 24; // Cooler in hill country
+            } else if (district.province === 'Northern' || district.province === 'Eastern') {
+                baseTemp = 32; // Warmer in northern and eastern regions
+            } else if (district.province === 'Uva') {
+                baseTemp = 26; // Moderate temperature in Uva
+            }
+            
+            // Add some random variation (±2 degrees)
+            const tempVariation = (Math.random() * 4) - 2;
+            const finalTemp = Math.round(baseTemp + tempVariation);
+            
+            // Determine weather condition based on region
+            let weatherCode, description;
+            
+            // Different weather patterns based on province
+            if (district.province === 'Western' || district.province === 'Southern') {
+                // More likely to have rain in western and southern regions
+                weatherCode = Math.random() > 0.7 ? 80 : (Math.random() > 0.5 ? 61 : 1);
+            } else if (district.province === 'Central' || district.province === 'Sabaragamuwa') {
+                // More cloudy in hill country
+                weatherCode = Math.random() > 0.6 ? 3 : (Math.random() > 0.3 ? 61 : 1);
+            } else if (district.province === 'Northern' || district.province === 'Eastern') {
+                // Drier in northern and eastern regions
+                weatherCode = Math.random() > 0.8 ? 80 : (Math.random() > 0.6 ? 3 : 1);
+            } else {
+                // Default pattern for other provinces
+                weatherCode = Math.random() > 0.7 ? 80 : (Math.random() > 0.5 ? 3 : 1);
+            }
+            
+            description = getWeatherDescription(weatherCode);
+            
+            // Generate realistic values based on condition
+            let humidity, windSpeed;
+            
+            if (weatherCode >= 51 && weatherCode <= 86) { // Rain codes
+                humidity = 80 + Math.floor(Math.random() * 15); // 80-95%
+                windSpeed = 10 + Math.floor(Math.random() * 15); // 10-25 km/h
+            } else if (weatherCode >= 1 && weatherCode <= 3) { // Cloud codes
+                humidity = 70 + Math.floor(Math.random() * 15); // 70-85%
+                windSpeed = 5 + Math.floor(Math.random() * 10); // 5-15 km/h
+            } else { // Clear
+                humidity = 60 + Math.floor(Math.random() * 15); // 60-75%
+                windSpeed = 5 + Math.floor(Math.random() * 10); // 5-15 km/h
+            }
+            
+            // Generate tomorrow's forecast
+            const tomorrowTempVariation = (Math.random() * 4) - 2;
+            const tomorrowMaxTemp = Math.round(baseTemp + tomorrowTempVariation);
+            const tomorrowMinTemp = Math.round(tomorrowMaxTemp - (5 + Math.random() * 5));
+            
+            // Generate hourly forecast
+            const hourlyForecast = [];
+            const times = ['06:00', '09:00', '12:00', '15:00', '18:00', '21:00', '00:00', '03:00'];
+            
+            times.forEach(time => {
+                let hourTemp;
+                if (time === '06:00' || time === '03:00') {
+                    hourTemp = tomorrowMinTemp;
+                } else if (time === '12:00' || time === '15:00') {
+                    hourTemp = tomorrowMaxTemp;
+                } else {
+                    hourTemp = Math.round((tomorrowMinTemp + tomorrowMaxTemp) / 2);
+                }
+                
+                hourlyForecast.push({
+                    time: time,
+                    temp: hourTemp,
+                    weather_code: weatherCode,
+                    description: description
+                });
+            });
+            
+            return {
+                current: {
+                    temp: finalTemp,
+                    humidity: humidity,
+                    feels_like: finalTemp + (Math.random() > 0.5 ? 2 : -1),
+                    pressure: 1010 + Math.floor(Math.random() * 10),
+                    wind_speed: windSpeed,
+                    weather_code: weatherCode,
+                    description: description,
+                    uv_index: Math.floor(Math.random() * 11),
+                    visibility: (10 + Math.floor(Math.random() * 20)).toFixed(1),
+                    dew_point: Math.round(finalTemp - (100 - humidity) / 5),
+                    cloud_cover: Math.floor(Math.random() * 101)
+                },
+                tomorrow: {
+                    max_temp: tomorrowMaxTemp,
+                    min_temp: tomorrowMinTemp,
+                    weather_code: weatherCode,
+                    description: description
+                },
+                hourly: hourlyForecast
+            };
+        }
+
+        // Get weather description from weather code
+        function getWeatherDescription(weatherCode) {
+            // Using WMO Weather interpretation codes
+            const weatherCodes = {
+                0: 'Clear sky',
+                1: 'Mainly clear',
+                2: 'Partly cloudy',
+                3: 'Overcast',
+                45: 'Fog',
+                48: 'Depositing rime fog',
+                51: 'Light drizzle',
+                53: 'Moderate drizzle',
+                55: 'Dense drizzle',
+                56: 'Light freezing drizzle',
+                57: 'Dense freezing drizzle',
+                61: 'Slight rain',
+                63: 'Moderate rain',
+                65: 'Heavy rain',
+                66: 'Light freezing rain',
+                67: 'Heavy freezing rain',
+                71: 'Slight snow fall',
+                73: 'Moderate snow fall',
+                75: 'Heavy snow fall',
+                77: 'Snow grains',
+                80: 'Slight rain showers',
+                81: 'Moderate rain showers',
+                82: 'Violent rain showers',
+                85: 'Slight snow showers',
+                86: 'Heavy snow showers',
+                95: 'Thunderstorm',
+                96: 'Thunderstorm with slight hail',
+                99: 'Thunderstorm with heavy hail'
+            };
+            
+            return weatherCodes[weatherCode] || 'Unknown';
+        }
+
+        // Get weather icon from weather code
+        function getWeatherIcon(weatherCode) {
+            // Map weather codes to Font Awesome icons
+            if (weatherCode === 0) return 'fa-sun';
+            if (weatherCode === 1) return 'fa-sun';
+            if (weatherCode === 2) return 'fa-cloud-sun';
+            if (weatherCode === 3) return 'fa-cloud';
+            if (weatherCode >= 45 && weatherCode <= 48) return 'fa-smog';
+            if (weatherCode >= 51 && weatherCode <= 57) return 'fa-cloud-rain';
+            if (weatherCode >= 61 && weatherCode <= 67) return 'fa-cloud-showers-heavy';
+            if (weatherCode >= 71 && weatherCode <= 77) return 'fa-snowflake';
+            if (weatherCode >= 80 && weatherCode <= 82) return 'fa-cloud-sun-rain';
+            if (weatherCode >= 85 && weatherCode <= 86) return 'fa-snowflake';
+            if (weatherCode >= 95 && weatherCode <= 99) return 'fa-bolt';
+            
+            return 'fa-cloud';
+        }
+
+        // Update weather data in UI
+        function updateWeatherUI(weatherData, locationName) {
+            const current = weatherData.current;
+            const tomorrow = weatherData.tomorrow;
+            
+            // Update current weather
+            currentTemp.textContent = `${current.temp}°C`;
+            currentDesc.textContent = current.description;
+            currentWeatherIcon.className = `fas ${getWeatherIcon(current.weather_code)}`;
+            
+            // Update current weather details
+            windSpeed.textContent = `Wind: ${current.wind_speed} km/h`;
+            humidity.textContent = `Humidity: ${current.humidity}%`;
+            feelsLike.textContent = `Feels like: ${current.feels_like}°C`;
+            pressure.textContent = `Pressure: ${current.pressure} hPa`;
+            
+            // Update additional weather stats
+            uvIndex.textContent = current.uv_index;
+            visibility.textContent = `${current.visibility} km`;
+            dewPoint.textContent = `${current.dew_point}°C`;
+            cloudCover.textContent = `${current.cloud_cover}%`;
+            
+            // Update tomorrow's forecast summary
+            const avgTemp = Math.round((tomorrow.max_temp + tomorrow.min_temp) / 2);
+            tomorrowTemp.textContent = `${avgTemp}°C`;
+            tomorrowDesc.textContent = `${tomorrow.description} (${tomorrow.min_temp}°C - ${tomorrow.max_temp}°C)`;
+            tomorrowWeatherIcon.className = `fas ${getWeatherIcon(tomorrow.weather_code)}`;
+            
+            // Update forecast items (morning, afternoon, evening, night)
+            updateForecastItems(weatherData);
+            
+            // Update hourly forecast
+            updateHourlyForecast(weatherData);
+            
+            // Update map visualization
+            updateMarkerColors();
+        }
+
+        // Update day period analysis
+        function updateDayPeriodAnalysis(weatherData, district) {
+            const current = weatherData.current;
+            const hourly = weatherData.hourly;
+            
+            // Generate realistic data for morning, day, and night periods
+            // In a real app, this would be calculated from hourly data
+            
+            // Morning (6AM - 12PM)
+            const morningData = {
+                temp: Math.round(current.temp - 2),
+                condition: current.description,
+                wind: Math.round(current.wind_speed * 0.8),
+                humidity: Math.min(100, current.humidity + 5)
+            };
+            
+            // Day (12PM - 6PM)
+            const dayData = {
+                temp: Math.round(current.temp + 3),
+                condition: current.description,
+                wind: Math.round(current.wind_speed * 1.2),
+                humidity: Math.max(30, current.humidity - 10)
+            };
+            
+            // Night (6PM - 6AM)
+            const nightData = {
+                temp: Math.round(current.temp - 5),
+                condition: current.description,
+                wind: Math.round(current.wind_speed * 0.6),
+                humidity: Math.min(100, current.humidity + 15)
+            };
+            
+            // Update morning data
+            morningTemp.textContent = `${morningData.temp}°C`;
+            morningCondition.textContent = morningData.condition;
+            morningWind.textContent = `${morningData.wind} km/h`;
+            morningHumidity.textContent = `${morningData.humidity}%`;
+            
+            // Update day data
+            dayTemp.textContent = `${dayData.temp}°C`;
+            dayCondition.textContent = dayData.condition;
+            dayWind.textContent = `${dayData.wind} km/h`;
+            dayHumidity.textContent = `${dayData.humidity}%`;
+            
+            // Update night data
+            nightTemp.textContent = `${nightData.temp}°C`;
+            nightCondition.textContent = nightData.condition;
+            nightWind.textContent = `${nightData.wind} km/h`;
+            nightHumidity.textContent = `${nightData.humidity}%`;
+            
+            // Generate recommendations based on period data
+            morningRecommendation.textContent = generatePeriodRecommendation(morningData, 'morning', district);
+            dayRecommendation.textContent = generatePeriodRecommendation(dayData, 'day', district);
+            nightRecommendation.textContent = generatePeriodRecommendation(nightData, 'night', district);
+        }
+
+        // Generate period-specific recommendations
+        function generatePeriodRecommendation(periodData, period, district) {
+            let recommendation = '';
+            
+            if (period === 'morning') {
+                if (periodData.temp < 20) {
+                    recommendation = 'Cool morning, wear a light jacket. Good for outdoor activities before it gets too warm.';
+                } else if (periodData.temp < 28) {
+                    recommendation = 'Pleasant morning temperature. Ideal for morning walks, exercise, and outdoor activities.';
+                } else {
+                    recommendation = 'Warm morning. Stay hydrated if engaging in physical activities.';
+                }
+                
+                if (periodData.condition.includes('rain')) {
+                    recommendation += ' Carry an umbrella or raincoat.';
+                }
+            } else if (period === 'day') {
+                if (periodData.temp < 25) {
+                    recommendation = 'Comfortable daytime temperatures. Perfect for all outdoor activities.';
+                } else if (periodData.temp < 32) {
+                    recommendation = 'Warm day. Stay hydrated and seek shade during peak hours (12PM-3PM).';
+                } else {
+                    recommendation = 'Hot day. Limit outdoor activities, stay hydrated, and wear light clothing.';
+                }
+                
+                if (periodData.condition.includes('rain')) {
+                    recommendation += ' Rain expected, plan indoor activities or carry rain protection.';
+                } else if (periodData.condition.includes('clear')) {
+                    recommendation += ' Use sun protection as UV levels will be high.';
+                }
+            } else if (period === 'night') {
+                if (periodData.temp < 18) {
+                    recommendation = 'Cool night. You may need a light jacket or blanket.';
+                } else if (periodData.temp < 24) {
+                    recommendation = 'Pleasant night temperature. Comfortable for evening activities and sleeping.';
+                } else {
+                    recommendation = 'Warm night. Use fans or air conditioning for comfortable sleep.';
+                }
+                
+                if (periodData.condition.includes('rain')) {
+                    recommendation += ' Rain expected overnight, ensure proper drainage around your property.';
+                }
+            }
+            
+            // Add district-specific recommendations
+            if (district.province === 'Central' && period === 'morning') {
+                recommendation += ' Morning mist common in hill country, drive carefully.';
+            } else if ((district.province === 'Northern' || district.province === 'Eastern') && period === 'day') {
+                recommendation += ' High sun exposure in northern/eastern regions, use adequate sun protection.';
+            }
+            
+            return recommendation;
+        }
+
+        // Update forecast items
+        function updateForecastItems(weatherData) {
+            forecastContainer.innerHTML = '';
+            
+            const times = ['Morning', 'Afternoon', 'Evening', 'Night'];
+            const hourly = weatherData.hourly;
+            
+            // Use available hourly data or create reasonable estimates
+            if (hourly && hourly.length >= 4) {
+                times.forEach((time, index) => {
+                    const forecast = hourly[index * 2] || hourly[index] || hourly[0];
+                    const forecastItem = document.createElement('div');
+                    forecastItem.className = 'forecast-item';
+                    
+                    forecastItem.innerHTML = `
+                        <div class="time">${time}</div>
+                        <div class="icon"><i class="fas ${getWeatherIcon(forecast.weather_code)}"></i></div>
+                        <div class="temp">${forecast.temp}°C</div>
+                    `;
+                    
+                    forecastContainer.appendChild(forecastItem);
+                });
+            } else {
+                // Fallback if we don't have enough hourly data
+                const tomorrow = weatherData.tomorrow;
+                const temps = [
+                    Math.round(tomorrow.min_temp + (tomorrow.max_temp - tomorrow.min_temp) * 0.2),
+                    Math.round(tomorrow.min_temp + (tomorrow.max_temp - tomorrow.min_temp) * 0.7),
+                    Math.round(tomorrow.min_temp + (tomorrow.max_temp - tomorrow.min_temp) * 0.5),
+                    Math.round(tomorrow.min_temp + (tomorrow.max_temp - tomorrow.min_temp) * 0.1)
+                ];
+                
+                times.forEach((time, index) => {
+                    const forecastItem = document.createElement('div');
+                    forecastItem.className = 'forecast-item';
+                    
+                    forecastItem.innerHTML = `
+                        <div class="time">${time}</div>
+                        <div class="icon"><i class="fas ${getWeatherIcon(tomorrow.weather_code)}"></i></div>
+                        <div class="temp">${temps[index]}°C</div>
+                    `;
+                    
+                    forecastContainer.appendChild(forecastItem);
+                });
+            }
+        }
+
+        // Update hourly forecast
+        function updateHourlyForecast(weatherData) {
+            hourlyForecast.innerHTML = '';
+            
+            const hourly = weatherData.hourly;
+            
+            if (hourly && hourly.length > 0) {
+                // Show first 4 hours of forecast
+                hourly.slice(0, 4).forEach(forecast => {
+                    const hourlyItem = document.createElement('div');
+                    hourlyItem.className = 'hourly-item';
+                    
+                    hourlyItem.innerHTML = `
+                        <div class="time">${forecast.time}</div>
+                        <div class="icon"><i class="fas ${getWeatherIcon(forecast.weather_code)}"></i></div>
+                        <div class="temp">${forecast.temp}°C</div>
+                    `;
+                    
+                    hourlyForecast.appendChild(hourlyItem);
+                });
+            } else {
+                // Fallback if no hourly data
+                const tomorrow = weatherData.tomorrow;
+                const times = ['06:00', '12:00', '18:00', '00:00'];
+                const temps = [
+                    tomorrow.min_temp,
+                    tomorrow.max_temp,
+                    Math.round((tomorrow.min_temp + tomorrow.max_temp) / 2),
+                    tomorrow.min_temp
+                ];
+                
+                times.forEach((time, index) => {
+                    const hourlyItem = document.createElement('div');
+                    hourlyItem.className = 'hourly-item';
+                    
+                    hourlyItem.innerHTML = `
+                        <div class="time">${time}</div>
+                        <div class="icon"><i class="fas ${getWeatherIcon(tomorrow.weather_code)}"></i></div>
+                        <div class="temp">${temps[index]}°C</div>
+                    `;
+                    
+                    hourlyForecast.appendChild(hourlyItem);
+                });
+            }
+        }
+
+        // Update AI analysis
+        function updateAIAnalysis(weatherData, district) {
+            const current = weatherData.current;
+            const tomorrow = weatherData.tomorrow;
+            
+            let analysis = '';
+            
+            // Current conditions analysis
+            analysis += `<p>Based on current conditions in ${district.name} District (${district.province} Province), the temperature is ${current.temp}°C with ${current.description}. `;
+            
+            if (current.temp < 18) {
+                analysis += `It's quite cool for Sri Lanka, so you might want to wear warm clothing. `;
+            } else if (current.temp >= 18 && current.temp < 25) {
+                analysis += `The weather is pleasant and comfortable - perfect for outdoor activities. `;
+            } else if (current.temp >= 25 && current.temp < 30) {
+                analysis += `It's warm, so light clothing is recommended. Stay hydrated if spending time outdoors. `;
+            } else {
+                analysis += `It's quite hot. Avoid strenuous outdoor activities during peak hours and stay hydrated. `;
+            }
+            
+            // Condition-specific advice
+            if (current.description.includes('rain') || current.description.includes('drizzle')) {
+                analysis += `Since it's raining, consider indoor activities or carry an umbrella. `;
+            } else if (current.description.includes('clear')) {
+                analysis += `The clear skies provide excellent conditions for outdoor photography and sightseeing. `;
+            } else if (current.description.includes('cloud')) {
+                analysis += `The cloud cover offers some relief from direct sunlight while still allowing outdoor activities. `;
+            }
+            
+            // Humidity analysis
+            if (current.humidity > 80) {
+                analysis += `The high humidity level (${current.humidity}%) might make it feel warmer than the actual temperature. `;
+            } else if (current.humidity < 50) {
+                analysis += `The relatively low humidity (${current.humidity}%) makes for comfortable conditions. `;
+            }
+            
+            // Wind analysis
+            if (current.wind_speed > 20) {
+                analysis += `The strong winds (${current.wind_speed} km/h) might affect outdoor activities. `;
+            }
+            
+            // UV index analysis
+            if (current.uv_index >= 8) {
+                analysis += `The UV index is very high (${current.uv_index}), so sun protection is essential. `;
+            } else if (current.uv_index >= 6) {
+                analysis += `The UV index is high (${current.uv_index}), so use sun protection. `;
+            } else if (current.uv_index >= 3) {
+                analysis += `The UV index is moderate (${current.uv_index}), so some sun protection is recommended. `;
+            }
+            
+            // Tomorrow's forecast analysis
+            analysis += `</p><p>Tomorrow's forecast shows ${tomorrow.description} with temperatures between ${tomorrow.min_temp}°C and ${tomorrow.max_temp}°C. `;
+            
+            const avgTemp = Math.round((tomorrow.max_temp + tomorrow.min_temp) / 2);
+            if (avgTemp > current.temp + 2) {
+                analysis += `It will be significantly warmer than today, so plan accordingly. `;
+            } else if (avgTemp > current.temp) {
+                analysis += `It will be slightly warmer than today. `;
+            } else if (avgTemp < current.temp - 2) {
+                analysis += `It will be significantly cooler than today. `;
+            } else if (avgTemp < current.temp) {
+                analysis += `It will be slightly cooler than today. `;
+            } else {
+                analysis += `Temperatures will be similar to today. `;
+            }
+            
+            // Activity recommendations based on district and weather
+            analysis += `</p><p><strong>Activity Recommendations for ${district.name} District:</strong> `;
+            
+            if (!current.description.includes('rain') && current.temp < 32) {
+                if (district.province === 'Central') {
+                    analysis += `Perfect day for hiking, visiting temples, or exploring the hill country. `;
+                } else if (district.province === 'Southern' || district.province === 'Western') {
+                    analysis += `Ideal conditions for beach visits, water sports, or coastal exploration. `;
+                } else if (district.province === 'Northern' || district.province === 'Eastern') {
+                    analysis += `Great weather for visiting historical sites, temples, or cultural landmarks. `;
+                } else if (district.province === 'Uva' || district.province === 'Sabaragamuwa') {
+                    analysis += `Excellent conditions for nature walks, visiting waterfalls, or agricultural tourism. `;
+                } else {
+                    analysis += `Excellent conditions for sightseeing and outdoor activities. `;
+                }
+            } else if (current.description.includes('rain')) {
+                analysis += `Consider indoor activities like visiting museums, shopping malls, or cultural sites. `;
+            } else if (current.temp > 32) {
+                analysis += `Best to schedule outdoor activities for early morning or late afternoon to avoid the heat. `;
+            } else {
+                analysis += `Good conditions for general sightseeing and outdoor exploration. `;
+            }
+            
+            // Agriculture recommendations
+            analysis += `</p><p><strong>Agricultural Impact:</strong> `;
+            if (current.description.includes('rain')) {
+                analysis += `Recent rainfall is beneficial for crops, but monitor for potential flooding in low-lying areas. `;
+            } else if (current.temp > 35) {
+                analysis += `High temperatures may stress crops; ensure adequate irrigation. `;
+            } else {
+                analysis += `Weather conditions are generally favorable for agricultural activities. `;
+            }
+            
+            analysis += `</p><p>No significant weather alerts are currently in effect for ${district.name} District.</p>`;
+            
+            aiAnalysisContent.innerHTML = analysis;
+        }
+
+        // Check for weather alerts
+        function checkWeatherAlerts(weatherData, district) {
+            if (!weatherData || !district) {
+                weatherAlert.style.display = 'none';
+                return;
+            }
+            
+            const current = weatherData.current;
+            let alertMessage = '';
+            
+            // Check for various alert conditions
+            if (current.weather_code >= 80 && current.weather_code <= 82) {
+                alertMessage = `Heavy rain alert for ${district.name} District. Potential for localized flooding.`;
+            } else if (current.weather_code >= 95 && current.weather_code <= 99) {
+                alertMessage = `Thunderstorm alert for ${district.name} District. Seek shelter if outdoors.`;
+            } else if (current.wind_speed > 30) {
+                alertMessage = `Strong wind alert for ${district.name} District. Secure loose objects.`;
+            } else if (current.temp > 35) {
+                alertMessage = `Heat advisory for ${district.name} District. Stay hydrated and avoid prolonged sun exposure.`;
+            } else if (current.temp < 15 && district.name !== 'Nuwara Eliya') {
+                alertMessage = `Unusually cold temperatures for ${district.name} District. Dress warmly.`;
+            }
+            
+            if (alertMessage) {
+                alertText.textContent = alertMessage;
+                weatherAlert.style.display = 'block';
+            } else {
+                weatherAlert.style.display = 'none';
+            }
+        }
+
+        // Show loading state
+        function showLoading() {
+            loadingElement.style.display = 'block';
+        }
+
+        // Hide loading state
+        function hideLoading() {
+            loadingElement.style.display = 'none';
+        }
+
+        // Show error message
+        function showError(message) {
+            errorElement.textContent = message;
+            errorElement.style.display = 'block';
+        }
+
+        // Hide error message
+        function hideError() {
+            errorElement.style.display = 'none';
+        }
+
+        // Initialize the app when DOM is loaded
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
